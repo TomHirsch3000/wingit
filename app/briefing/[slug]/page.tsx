@@ -27,158 +27,193 @@ export default function BriefingPage() {
   if (loading) return <LoadingState teamName={teamName} />;
   if (error || !briefing) return <ErrorState error={error ?? "Unknown error"} />;
 
-  const { searchedTeam, opponent } = briefing;
-  const accentA = searchedTeam.primaryColour;
-  const accentB = opponent.primaryColour;
+  const { searchedTeam: a, opponent: b } = briefing;
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Nav */}
-      <nav className="border-b border-gray-100 px-6 py-4 flex items-center justify-between">
-        <Link href="/" className="text-xl font-bold tracking-tight">Wing It</Link>
+
+      {/* ── Nav ── */}
+      <nav className="sticky top-0 z-10 bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between">
+        <Link href="/" className="text-lg font-bold tracking-tight">Wing It</Link>
         <button
-          onClick={() => navigator.clipboard.writeText(window.location.href)}
+          onClick={() => {
+            navigator.clipboard.writeText(window.location.href);
+          }}
           className="text-sm text-gray-500 border border-gray-200 rounded-lg px-4 py-2 hover:bg-gray-50 transition"
         >
-          Share this briefing
+          Copy link
         </button>
       </nav>
 
-      <main className="max-w-4xl mx-auto px-6 py-10 space-y-12">
+      {/* ── Hero: split team colours ── */}
+      <div className="flex h-3">
+        <div className="flex-1" style={{ backgroundColor: a.primaryColour }} />
+        <div className="flex-1" style={{ backgroundColor: b.primaryColour }} />
+      </div>
 
-        {/* Match header */}
-        <section>
-          <p className="text-sm uppercase tracking-widest text-gray-400 mb-4">
-            {briefing.competition} · {briefing.matchDate} · {briefing.kickoffTime}
+      <main className="max-w-3xl mx-auto px-5 py-10 space-y-14">
+
+        {/* ── Match header ── */}
+        <section className="space-y-5">
+          <p className="text-xs uppercase tracking-widest text-gray-400">
+            {briefing.competition}
+            {briefing.matchDate && briefing.matchDate !== "Date TBC" && ` · ${briefing.matchDate}`}
+            {briefing.kickoffTime && ` · ${briefing.kickoffTime}`}
+            {briefing.venue && ` · ${briefing.venue}`}
           </p>
-          <div className="flex items-center gap-6 mb-6">
-            <TeamBadge name={searchedTeam.name} colour={accentA} />
-            <span className="text-2xl font-light text-gray-300">vs</span>
-            <TeamBadge name={opponent.name} colour={accentB} />
+
+          <div className="flex items-center gap-4 flex-wrap">
+            <TeamPill name={a.name} colour={a.primaryColour} />
+            <span className="text-gray-300 text-xl font-light">vs</span>
+            <TeamPill name={b.name} colour={b.primaryColour} />
           </div>
-          <p className="text-gray-600 text-base leading-relaxed">
-            {briefing.venue && <span className="font-medium">{briefing.venue} · </span>}
-            {briefing.whyItMatters}
-          </p>
+
+          {/* Headline — the most important thing about this match */}
+          {briefing.headline && (
+            <div
+              className="rounded-2xl p-5 text-white"
+              style={{ backgroundColor: a.primaryColour }}
+            >
+              <p className="text-xs uppercase tracking-widest opacity-70 mb-2">Why this match matters</p>
+              <p className="text-lg font-semibold leading-snug">{briefing.headline}</p>
+            </div>
+          )}
         </section>
 
         <Divider />
 
-        {/* Season summaries */}
-        <section>
-          <h2 className="text-xs uppercase tracking-widest text-gray-400 mb-6">The Season So Far</h2>
-          <div className="grid sm:grid-cols-2 gap-6">
-            <SeasonCard team={searchedTeam.name} colour={accentA} summary={searchedTeam.seasonSummary} />
-            <SeasonCard team={opponent.name} colour={accentB} summary={opponent.seasonSummary} />
-          </div>
-        </section>
-
-        <Divider />
-
-        {/* Players to watch */}
-        <section>
-          <h2 className="text-xs uppercase tracking-widest text-gray-400 mb-6">Players to Watch</h2>
-          <div className="space-y-8">
-            <PlayerGrid players={searchedTeam.playerInsights} teamName={searchedTeam.name} colour={accentA} />
-            <PlayerGrid players={opponent.playerInsights} teamName={opponent.name} colour={accentB} />
+        {/* ── Season at a glance ── */}
+        <section className="space-y-5">
+          <SectionLabel>The Season So Far</SectionLabel>
+          <div className="grid sm:grid-cols-2 gap-5">
+            <SeasonCard team={a} />
+            <SeasonCard team={b} />
           </div>
         </section>
 
         <Divider />
 
-        {/* Surprise factor */}
-        <section>
-          <h2 className="text-xs uppercase tracking-widest text-gray-400 mb-6">The Surprise Factor</h2>
-          <div className="grid sm:grid-cols-2 gap-6">
-            <SurpriseList team={searchedTeam.name} colour={accentA} surprises={searchedTeam.surprises} />
-            <SurpriseList team={opponent.name} colour={accentB} surprises={opponent.surprises} />
+        {/* ── Players to watch ── */}
+        <section className="space-y-6">
+          <SectionLabel>Players to Watch</SectionLabel>
+          <TeamPlayers team={a} />
+          <TeamPlayers team={b} />
+        </section>
+
+        <Divider />
+
+        {/* ── Surprise factor ── */}
+        <section className="space-y-5">
+          <SectionLabel>The Surprise Factor</SectionLabel>
+          <div className="grid sm:grid-cols-2 gap-5">
+            {[a, b].map((team) =>
+              team.surprise ? (
+                <div key={team.name} className="rounded-2xl border border-gray-100 p-5 space-y-2">
+                  <Dot colour={team.primaryColour} label={team.name} />
+                  <p className="text-sm text-gray-600 leading-relaxed">{team.surprise}</p>
+                </div>
+              ) : null
+            )}
           </div>
         </section>
 
         <Divider />
 
-        {/* Head to head */}
-        <section>
-          <h2 className="text-xs uppercase tracking-widest text-gray-400 mb-4">Head to Head</h2>
-          <p className="text-gray-600 leading-relaxed">{briefing.headToHead}</p>
+        {/* ── Head to head ── */}
+        <section className="space-y-3">
+          <SectionLabel>Head to Head</SectionLabel>
+          <p className="text-sm text-gray-600 leading-relaxed">{briefing.headToHead}</p>
+          {briefing.whyItMatters && (
+            <p className="text-sm text-gray-500 leading-relaxed border-l-2 pl-4 mt-4"
+              style={{ borderColor: a.primaryColour }}>
+              {briefing.whyItMatters}
+            </p>
+          )}
         </section>
 
-        {/* Footer */}
-        <footer className="pt-8 border-t border-gray-100 text-xs text-gray-400 flex justify-between">
+        {/* ── Footer ── */}
+        <footer className="pt-6 border-t border-gray-100 text-xs text-gray-400 flex flex-wrap justify-between gap-3">
           <span>
-            Briefing generated {new Date(briefing.generatedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
+            Generated {new Date(briefing.generatedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
           </span>
           <Link href="/" className="hover:text-gray-700 transition">Search another team →</Link>
         </footer>
+
       </main>
     </div>
   );
 }
 
-function TeamBadge({ name, colour }: { name: string; colour: string }) {
-  const initials = name
-    .split(" ")
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase();
+// ── Sub-components ────────────────────────────────────────────────────────────
 
+function TeamPill({ name, colour }: { name: string; colour: string }) {
+  const initials = name.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase();
   return (
     <div className="flex items-center gap-3">
       <div
-        className="w-12 h-12 rounded-full flex items-center justify-center text-white text-sm font-bold flex-shrink-0"
+        className="w-10 h-10 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
         style={{ backgroundColor: colour }}
       >
         {initials}
       </div>
-      <span className="text-xl font-semibold capitalize">{name}</span>
+      <span className="text-xl font-bold capitalize">{name}</span>
     </div>
   );
 }
 
-function SeasonCard({ team, colour, summary }: { team: string; colour: string; summary: string }) {
+function SeasonCard({ team }: { team: MatchBriefing["searchedTeam"] }) {
+  const formColour = (r: string) =>
+    r === "W" ? "bg-green-500" : r === "D" ? "bg-gray-300" : "bg-red-400";
+
   return (
-    <div className="rounded-2xl border border-gray-100 p-6 space-y-3">
-      <div className="flex items-center gap-2">
-        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: colour }} />
-        <span className="text-sm font-semibold capitalize">{team}</span>
+    <div className="rounded-2xl border border-gray-100 p-5 space-y-4">
+      <Dot colour={team.primaryColour} label={team.name} />
+
+      {/* Stats row */}
+      <div className="flex gap-4 text-center">
+        <Stat label="Played" value={team.gamesPlayed} />
+        <Stat label="W" value={team.record.w} colour="text-green-600" />
+        <Stat label="D" value={team.record.d} colour="text-gray-500" />
+        <Stat label="L" value={team.record.l} colour="text-red-500" />
+        {team.form.length > 0 && (
+          <div className="flex flex-col items-center gap-1">
+            <span className="text-xs text-gray-400">Form</span>
+            <div className="flex gap-1">
+              {team.form.map((r, i) => (
+                <span
+                  key={i}
+                  className={`w-5 h-5 rounded-full text-white text-xs flex items-center justify-center font-bold ${formColour(r)}`}
+                >
+                  {r}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-      <p className="text-gray-600 text-sm leading-relaxed">{summary}</p>
+
+      <p className="text-sm text-gray-600 leading-relaxed">{team.seasonSummary}</p>
     </div>
   );
 }
 
-function PlayerGrid({
-  players,
-  teamName,
-  colour,
-}: {
-  players: MatchBriefing["searchedTeam"]["playerInsights"];
-  teamName: string;
-  colour: string;
-}) {
+function TeamPlayers({ team }: { team: MatchBriefing["searchedTeam"] }) {
   return (
-    <div>
-      <p className="text-sm font-semibold capitalize mb-3 flex items-center gap-2">
-        <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: colour }} />
-        {teamName}
-      </p>
-      <div className="grid sm:grid-cols-2 gap-3">
-        {players.map((p, i) => (
-          <div key={i} className="rounded-xl border border-gray-100 p-4">
-            <div className="flex items-center gap-3 mb-2">
+    <div className="space-y-2">
+      <Dot colour={team.primaryColour} label={team.name} />
+      <div className="grid sm:grid-cols-3 gap-3">
+        {team.playerInsights.map((p, i) => (
+          <div key={i} className="rounded-xl border border-gray-100 p-4 space-y-2">
+            <div className="flex items-center gap-2">
               <div
-                className="w-8 h-8 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
-                style={{ backgroundColor: colour }}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0"
+                style={{ backgroundColor: team.primaryColour }}
               >
                 {p.name.charAt(0)}
               </div>
-              <div>
-                <p className="font-semibold text-sm">{p.name}</p>
-                {p.position && <p className="text-xs text-gray-400">{p.position}</p>}
-              </div>
+              <p className="font-semibold text-sm leading-tight">{p.name}</p>
             </div>
-            <p className="text-sm text-gray-600 leading-relaxed">{p.insight}</p>
+            <p className="text-xs text-gray-500 leading-relaxed">{p.insight}</p>
           </div>
         ))}
       </div>
@@ -186,23 +221,26 @@ function PlayerGrid({
   );
 }
 
-function SurpriseList({ team, colour, surprises }: { team: string; colour: string; surprises: string[] }) {
+function Stat({ label, value, colour = "text-gray-900" }: { label: string; value: string; colour?: string }) {
   return (
-    <div className="rounded-2xl border border-gray-100 p-6 space-y-4">
-      <div className="flex items-center gap-2">
-        <div className="w-2 h-2 rounded-full" style={{ backgroundColor: colour }} />
-        <span className="text-sm font-semibold capitalize">{team}</span>
-      </div>
-      <ul className="space-y-3">
-        {surprises.map((s, i) => (
-          <li key={i} className="flex gap-3 text-sm text-gray-600">
-            <span className="text-gray-300 font-medium select-none">{i + 1}.</span>
-            <span className="leading-relaxed">{s}</span>
-          </li>
-        ))}
-      </ul>
+    <div className="flex flex-col items-center">
+      <span className={`text-xl font-bold ${colour}`}>{value}</span>
+      <span className="text-xs text-gray-400">{label}</span>
     </div>
   );
+}
+
+function Dot({ colour, label }: { colour: string; label: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: colour }} />
+      <span className="text-sm font-semibold capitalize">{label}</span>
+    </div>
+  );
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <h2 className="text-xs font-semibold uppercase tracking-widest text-gray-400">{children}</h2>;
 }
 
 function Divider() {
@@ -211,20 +249,24 @@ function Divider() {
 
 function LoadingState({ teamName }: { teamName: string }) {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
-      <div className="animate-pulse space-y-4">
-        <div className="w-10 h-10 rounded-full bg-gray-200 mx-auto" />
-        <p className="text-gray-500 text-lg">Pulling the story on <span className="font-semibold capitalize">{teamName}</span>…</p>
-        <p className="text-gray-400 text-sm">This takes about 20–30 seconds</p>
+    <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center gap-4">
+      <div className="flex gap-1">
+        {["bg-gray-200", "bg-gray-300", "bg-gray-400"].map((c, i) => (
+          <div key={i} className={`w-2 h-2 rounded-full ${c} animate-bounce`} style={{ animationDelay: `${i * 0.15}s` }} />
+        ))}
       </div>
+      <p className="text-gray-600 text-lg">
+        Building your briefing on <span className="font-semibold capitalize">{teamName}</span>…
+      </p>
+      <p className="text-gray-400 text-sm">Usually takes 20–40 seconds</p>
     </div>
   );
 }
 
 function ErrorState({ error }: { error: string }) {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
-      <p className="text-gray-700 mb-4">{error}</p>
+    <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center gap-4">
+      <p className="text-gray-700">{error}</p>
       <Link href="/" className="text-sm underline text-gray-500">Try another team</Link>
     </div>
   );

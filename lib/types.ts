@@ -2,17 +2,18 @@ export interface PlayerInsight {
   name: string;
   position: string;
   insight: string;
-  imageUrl?: string;
 }
 
 export interface TeamBriefing {
   name: string;
   primaryColour: string;
   secondaryColour: string;
-  badgeUrl?: string;
+  gamesPlayed: string;
+  record: { w: string; d: string; l: string };
+  form: string[];
   seasonSummary: string;
   playerInsights: PlayerInsight[];
-  surprises: string[];
+  surprise: string;
 }
 
 export interface MatchBriefing {
@@ -22,6 +23,7 @@ export interface MatchBriefing {
   competition: string;
   venue: string;
   kickoffTime: string;
+  headline: string;
   whyItMatters: string;
   headToHead: string;
   generatedAt: string;
