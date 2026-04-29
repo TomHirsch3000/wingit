@@ -66,13 +66,14 @@ export async function buildBriefing(teamName: string) {
       `to pre-season predictions?`
     ),
     linkupSearch(
-      `${teamName} football club next scheduled match 2025-26 season. ${statsSourceHint} ` +
+      `Today is ${todayLabel()}. ${teamName} football club: what is their NEXT upcoming match ` +
+      `after today's date, in the 2025-26 season? ${statsSourceHint} ` +
       `Answer all of the following clearly and separately: ` +
       `(1) Who are they playing next — give the opponent's full name. ` +
       `(2) When is the match — exact date, kickoff time in BST or GMT, and stadium or venue. ` +
       `(3) What competition is it (e.g. Premier League, Champions League, FA Cup)? ` +
       `(4) In one punchy sentence, what is the single most important thing about this match — ` +
-      `what is specifically at stake for ${teamName}?`
+      `what is specifically at stake for ${teamName} given where they are in the season right now?`
     ),
   ]);
 
@@ -102,8 +103,8 @@ export async function buildBriefing(teamName: string) {
     ),
   ]);
 
-  // Aggregate and deduplicate sources across all 4 queries
-  const allSources = deduplicateSources([
+  // Aggregate sources: deduplicate by hostname, keep best entry per domain, cap at 15
+  const allSources = deduplicateSourcesByDomain([
     ...teamAResult.sources,
     ...matchResult.sources,
     ...teamBResult.sources,
@@ -150,13 +151,20 @@ export async function buildBriefing(teamName: string) {
 
 // ── Source helpers ────────────────────────────────────────────────────────────
 
-function deduplicateSources(sources: LinkupSource[]): LinkupSource[] {
-  const seen = new Set<string>();
-  return sources.filter((s) => {
-    if (!s.url || seen.has(s.url)) return false;
-    seen.add(s.url);
-    return true;
-  });
+function deduplicateSourcesByDomain(sources: LinkupSource[]): LinkupSource[] {
+  const byDomain = new Map<string, LinkupSource>();
+  for (const s of sources) {
+    if (!s.url) continue;
+    let host = s.url;
+    try { host = new URL(s.url).hostname.replace(/^www\./, ""); } catch { continue; }
+    // Keep first occurrence per domain (sources are ordered by relevance)
+    if (!byDomain.has(host)) byDomain.set(host, s);
+  }
+  return Array.from(byDomain.values()).slice(0, 15);
+}
+
+function todayLabel(): string {
+  return new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
 
 // ── Extraction helpers ────────────────────────────────────────────────────────
@@ -180,10 +188,12 @@ function extractOpponent(text: string, searchedTeam: string): string {
 }
 
 function extractGamesPlayed(text: string): string {
+  // Handles "played 33 games", "played 33 Premier League games", "33 games played", etc.
   const m =
-    text.match(/played\s+(\d+)\s+(?:games?|matches?)/i) ??
-    text.match(/(\d+)\s+(?:games?|matches?)\s+played/i) ??
-    text.match(/(\d+)\s+(?:games?|matches?)\s+(?:in\s+)?(?:the\s+)?(?:league|season|all\s+competitions)/i);
+    text.match(/played\s+(\d+)(?:\s+\w+)?\s+(?:games?|matches?)/i) ??
+    text.match(/(\d+)\s+(?:\w+\s+)?(?:games?|matches?)\s+played/i) ??
+    text.match(/(\d+)\s+(?:games?|matches?)\s+(?:in\s+)?(?:the\s+)?(?:league|season|all\s+competitions)/i) ??
+    text.match(/(\d+)\s+(?:premier\s+league|league|cup|champions\s+league)\s+(?:games?|matches?)/i);
   return m?.[1] ?? "—";
 }
 
