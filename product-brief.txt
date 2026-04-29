@@ -1,0 +1,112 @@
+WING IT — Product Brief
+======================
+
+A pre-match briefing tool for the casual football fan.
+
+
+THE PROBLEM
+-----------
+Most football content is written for fans who already follow the sport closely.
+If you're watching a match because a partner drags you along, a work event lands
+on a game day, or you just want to join the conversation — there's nowhere to
+quickly get up to speed without wading through jargon-heavy match previews or
+scrolling through weeks of news.
+
+
+THE CONCEPT
+-----------
+Wing It is a single-purpose web app. You type in a team name, and within seconds
+you get a clean, visual briefing on the upcoming match — what's at stake, how
+both teams have been performing, and the key storylines to watch for. No account
+needed. No noise.
+
+
+HOW IT WORKS
+------------
+1. User lands on a minimal page — just a search bar and a simple prompt
+   ("Who are you watching?")
+2. User types a team name (e.g. "Arsenal") and submits
+3. The app automatically detects that team's next scheduled fixture
+4. A briefing page is generated, structured around that specific match
+5. The page is shareable via a fixed URL — send it to whoever you're watching with
+
+
+THE BRIEFING PAGE — CONTENT
+----------------------------
+The page presents two teams side by side but is editorially weighted toward the
+searched team (their season story comes first, their stakes are foregrounded).
+
+Sections:
+
+  The Match
+    Date, competition, venue, and what's at stake for each team.
+
+  Their Season So Far
+    A short narrative paragraph on each team's campaign — form, highlights,
+    low points.
+
+  Players to Watch
+    3–5 visual cards per team, each with one key insight
+    (e.g. "Has scored in 5 of the last 6 home games").
+
+  The Surprise Factor
+    2–3 things that have defied pre-season expectations for either team.
+
+  Head to Head
+    Quick recent history between the two sides.
+
+All content is pulled fresh at the point of search via the Linkup API, which
+searches live sources to compile up-to-date information. Results are accurate
+at time of search — not a live/real-time feed.
+
+
+DESIGN DIRECTION
+----------------
+- Magazine-style layout — card-based, image-led, generous whitespace
+- Light mode only, white background
+- Accent colours dynamically reflect each team's club colours
+- Neutral base palette — feels unbiased and accessible to non-experts
+- Low text density — insights over analysis, bullets over paragraphs
+- Images — team/player photos pulled alongside data for visual life
+- Mobile-friendly — likely used on a phone before or during a match
+
+
+SCOPE — VERSION 1
+-----------------
+- European leagues: Premier League, La Liga, Bundesliga, Serie A,
+  Ligue 1, Champions League, Europa League
+- One search input, one shareable results page (fixed URL per match)
+- No user accounts or saved preferences
+- No real-time data refresh — results accurate at time of search
+- Free hosting (Vercel), no database required
+
+
+PROPOSED TECH STACK
+--------------------
+  Framework:   Next.js (React) — frontend + backend API routes in one project
+  Hosting:     Vercel free tier — zero config, free for personal/small projects
+  Data:        Linkup API — web search with sourcing, fresh at query time
+  Styling:     Tailwind CSS — fast, responsive, utility-first
+  Images:      Pulled dynamically as part of the Linkup API response
+
+The Linkup API key is stored as a secure environment variable on Vercel —
+never exposed in client-side code.
+
+
+WHAT THIS IS NOT (v1)
+----------------------
+- Not a stats database (no historical data storage)
+- Not personalised (no accounts, no preferences)
+- Not real-time (no live scores or live updates)
+- Not a fantasy football tool
+
+
+OPEN QUESTIONS (resolved)
+--------------------------
+- Shareable briefing page?         YES — fixed URL per match
+- Product name?                    Wing It
+- Colour mode?                     Light mode only, white background,
+                                   accent colours reflect team colours
+
+
+Last updated: April 2026
