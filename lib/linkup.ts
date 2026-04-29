@@ -170,20 +170,63 @@ function todayLabel(): string {
 // ── Extraction helpers ────────────────────────────────────────────────────────
 
 function extractOpponent(text: string, searchedTeam: string): string {
-  const lower = text.toLowerCase();
-  const patterns = [
-    /(?:vs\.?|against|host(?:ing)?|face(?:s)?|travel(?:s)? to|welcome(?:s)?|play(?:s)?)\s+([a-z][a-z\s\-]+?)(?:\s+on|\s+at|\s+in|\.|,|\n|$)/gi,
+  const searchedLower = searchedTeam.toLowerCase();
+
+  // Strategy 1: answer to numbered question (1) — Linkup often responds "(1) Team Name" or "1. They will face Team Name"
+  const numberedLine = text.match(/(?:^|\n)\s*(?:\(1\)|1[.):])\s*([^\n]{3,80})/);
+  if (numberedLine) {
+    const line = numberedLine[1]
+      .replace(/^(?:the\s+)?(?:next\s+)?(?:opponent\s+(?:is|will\s+be)|they\s+(?:will\s+)?(?:face|play|host|meet|take\s+on))\s*/i, "")
+      .replace(/\.$/, "")
+      .trim();
+    if (line.length > 2 && !line.toLowerCase().includes(searchedLower)) {
+      return line.replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+  }
+
+  // Strategy 2: verb patterns — "vs / against / facing / hosting / welcoming / playing"
+  const verbPatterns = [
+    /\bvs\.?\s+([A-Z][a-zA-Z\s\-]+?)(?:\s+on|\s+at|\s+in|\.|,|\n|$)/,
+    /\bversus\s+([A-Z][a-zA-Z\s\-]+?)(?:\s+on|\s+at|\s+in|\.|,|\n|$)/,
+    /\b(?:against|facing|face)\s+([A-Z][a-zA-Z\s\-]+?)(?:\s+on|\s+at|\s+in|\.|,|\n|$)/,
+    /\b(?:host(?:ing)?|welcome(?:s|ing)?)\s+([A-Z][a-zA-Z\s\-]+?)(?:\s+on|\s+at|\s+in|\.|,|\n|$)/,
+    /\b(?:travel(?:s|ling)?\s+to|visit(?:s|ing)?)\s+([A-Z][a-zA-Z\s\-]+?)(?:\s+on|\s+at|\s+in|\.|,|\n|$)/,
+    /\btake\s+on\s+([A-Z][a-zA-Z\s\-]+?)(?:\s+on|\s+at|\s+in|\.|,|\n|$)/,
+    /\bplay(?:s|ing)?\s+([A-Z][a-zA-Z\s\-]+?)(?:\s+on|\s+at|\s+in|\.|,|\n|$)/,
   ];
-  for (const re of patterns) {
-    re.lastIndex = 0;
-    const m = re.exec(lower);
+  for (const re of verbPatterns) {
+    const m = text.match(re);
     if (m?.[1]) {
-      const candidate = m[1].trim().replace(/\s+/g, " ");
-      if (!candidate.includes(searchedTeam.toLowerCase()) && candidate.length > 2) {
-        return candidate.replace(/\b\w/g, (c) => c.toUpperCase());
+      const candidate = m[1].trim();
+      if (!candidate.toLowerCase().includes(searchedLower) && candidate.length > 2) {
+        return candidate;
       }
     }
   }
+
+  // Strategy 3: known team name lookup — scan for any recognised club in the text
+  const knownTeams = [
+    "Arsenal", "Chelsea", "Liverpool", "Manchester City", "Manchester United",
+    "Tottenham Hotspur", "Tottenham", "Aston Villa", "Newcastle United", "Newcastle",
+    "West Ham United", "West Ham", "Everton", "Fulham", "Brentford",
+    "Brighton & Hove Albion", "Brighton", "Crystal Palace", "Wolves", "Wolverhampton Wanderers",
+    "Nottingham Forest", "Leicester City", "Leicester", "Ipswich Town", "Ipswich",
+    "Southampton", "Bournemouth", "Burnley", "Luton Town", "Sheffield United",
+    "Real Madrid", "Barcelona", "Atletico Madrid", "Bayern Munich", "Borussia Dortmund",
+    "Juventus", "AC Milan", "Inter Milan", "Paris Saint-Germain", "PSG",
+    "Benfica", "Porto", "Ajax", "Celtic", "Rangers",
+  ];
+  const lowerText = text.toLowerCase();
+  for (const team of knownTeams) {
+    if (
+      lowerText.includes(team.toLowerCase()) &&
+      !team.toLowerCase().includes(searchedLower) &&
+      !searchedLower.includes(team.toLowerCase())
+    ) {
+      return team;
+    }
+  }
+
   return "their opponent";
 }
 
