@@ -1,6 +1,17 @@
 const LINKUP_API_URL = "https://api.linkup.so/v1/search";
 
-async function linkupSearch(query: string): Promise<string> {
+export interface LinkupSource {
+  url: string;
+  name: string;
+  snippet?: string;
+}
+
+interface LinkupResult {
+  answer: string;
+  sources: LinkupSource[];
+}
+
+async function linkupSearch(query: string): Promise<LinkupResult> {
   const res = await fetch(LINKUP_API_URL, {
     method: "POST",
     headers: {
@@ -19,51 +30,84 @@ async function linkupSearch(query: string): Promise<string> {
   }
 
   const data = await res.json();
-  return data.answer ?? data.output ?? JSON.stringify(data);
+  const sources: LinkupSource[] = (data.sources ?? data.results ?? []).map(
+    (s: Record<string, string>) => ({
+      url: s.url ?? s.link ?? "",
+      name: s.name ?? s.title ?? new URL(s.url ?? s.link ?? "https://unknown").hostname,
+      snippet: s.snippet ?? s.content ?? "",
+    })
+  );
+
+  return {
+    answer: data.answer ?? data.output ?? "",
+    sources,
+  };
 }
 
 export async function buildBriefing(teamName: string) {
-  // Phase 1: two broad queries cover the searched team and their next match
-  const [teamAFull, matchContext] = await Promise.all([
+  const statsSourceHint =
+    "Use data from authoritative football statistics sources such as FBref (fbref.com), " +
+    "Transfermarkt (transfermarkt.com), WhoScored (whoscored.com), BBC Sport (bbc.co.uk/sport), " +
+    "Sky Sports (skysports.com), the Premier League official site (premierleague.com), " +
+    "UEFA (uefa.com), or The Athletic (theathletic.com).";
+
+  // Phase 1: searched team season data + next match details — run in parallel
+  const [teamAResult, matchResult] = await Promise.all([
     linkupSearch(
-      `${teamName} football club 2025-26 season update: ` +
+      `${teamName} football club 2025-26 season statistics and form. ${statsSourceHint} ` +
+      `Answer all of the following clearly and separately: ` +
       `(1) How many games have they played this season and what is their current league position? ` +
-      `(2) What is their record this season — wins, draws, losses? ` +
-      `(3) What is their form in their last 5 games (W/D/L for each)? ` +
-      `(4) Write a 3-sentence summary of their season so far covering highlights and low points. ` +
-      `(5) Name their 3 most impactful players this season with one specific stat or insight each. ` +
-      `(6) What is the single biggest surprise about their season compared to pre-season predictions? ` +
-      `Answer each point clearly and separately.`
+      `(2) What is their season record — total wins, draws, and losses? ` +
+      `(3) What is their form in their last 5 games — list each result as W, D, or L in order. ` +
+      `(4) Write a 3-sentence summary of their campaign so far covering highlights and low points. ` +
+      `(5) Name their 3 most impactful players this season. For each player state: full name, ` +
+      `position, goals scored, assists, and one standout stat or moment from this season. ` +
+      `(6) What is the single biggest thing that has surprised pundits about this team compared ` +
+      `to pre-season predictions?`
     ),
     linkupSearch(
-      `${teamName} football club next match 2025-26 season: ` +
-      `(1) Who are they playing next, and when (exact date, kickoff time, and venue)? ` +
-      `(2) What competition is it? ` +
-      `(3) In one punchy sentence, what is the single most important thing about this match — ` +
-      `what is at stake for ${teamName} specifically? ` +
-      `Answer each point clearly and separately.`
+      `${teamName} football club next scheduled match 2025-26 season. ${statsSourceHint} ` +
+      `Answer all of the following clearly and separately: ` +
+      `(1) Who are they playing next — give the opponent's full name. ` +
+      `(2) When is the match — exact date, kickoff time in BST or GMT, and stadium or venue. ` +
+      `(3) What competition is it (e.g. Premier League, Champions League, FA Cup)? ` +
+      `(4) In one punchy sentence, what is the single most important thing about this match — ` +
+      `what is specifically at stake for ${teamName}?`
     ),
   ]);
 
-  const opponentName = extractOpponent(matchContext, teamName);
+  const opponentName = extractOpponent(matchResult.answer, teamName);
 
-  // Phase 2: opponent overview and head-to-head
-  const [teamBFull, h2hAndImportance] = await Promise.all([
+  // Phase 2: opponent data + head to head — run in parallel
+  const [teamBResult, h2hResult] = await Promise.all([
     linkupSearch(
-      `${opponentName} football club 2025-26 season update: ` +
-      `(1) How many games have they played and what is their current league position? ` +
-      `(2) What is their record — wins, draws, losses? ` +
-      `(3) Write a 3-sentence summary of their season so far. ` +
-      `(4) Name their 3 most impactful players this season with one specific stat or insight each. ` +
-      `(5) What is the single biggest surprise about their season compared to pre-season predictions? ` +
-      `Answer each point clearly and separately.`
+      `${opponentName} football club 2025-26 season statistics and form. ${statsSourceHint} ` +
+      `Answer all of the following clearly and separately: ` +
+      `(1) How many games have they played this season and what is their current league position? ` +
+      `(2) What is their season record — total wins, draws, and losses? ` +
+      `(3) Write a 3-sentence summary of their campaign so far covering highlights and low points. ` +
+      `(4) Name their 3 most impactful players this season. For each player state: full name, ` +
+      `position, goals scored, assists, and one standout stat or moment from this season. ` +
+      `(5) What is the single biggest thing that has surprised pundits about this team compared ` +
+      `to pre-season predictions?`
     ),
     linkupSearch(
-      `${teamName} vs ${opponentName} football 2025-26: ` +
-      `(1) What are the last 5 head to head results between these teams? List each result. ` +
-      `(2) Why does this upcoming match matter — what is the broader context in the season for both teams? ` +
-      `Answer each point clearly and separately.`
+      `${teamName} vs ${opponentName} football head to head and upcoming match context 2025-26. ` +
+      `${statsSourceHint} ` +
+      `Answer all of the following clearly and separately: ` +
+      `(1) List the last 5 head to head results between ${teamName} and ${opponentName} ` +
+      `— include date, score, and competition for each. ` +
+      `(2) In 2-3 sentences, what is the broader seasonal context for both teams going into ` +
+      `this match — what does the result mean for each side's season?`
     ),
+  ]);
+
+  // Aggregate and deduplicate sources across all 4 queries
+  const allSources = deduplicateSources([
+    ...teamAResult.sources,
+    ...matchResult.sources,
+    ...teamBResult.sources,
+    ...h2hResult.sources,
   ]);
 
   const teamAColours = getTeamColours(teamName);
@@ -74,33 +118,45 @@ export async function buildBriefing(teamName: string) {
       name: teamName,
       primaryColour: teamAColours.primary,
       secondaryColour: teamAColours.secondary,
-      gamesPlayed: extractGamesPlayed(teamAFull),
-      record: extractRecord(teamAFull),
-      form: extractForm(teamAFull),
-      seasonSummary: extractSeasonSummary(teamAFull),
-      playerInsights: parsePlayerInsights(teamAFull),
-      surprise: extractSurprise(teamAFull),
+      gamesPlayed: extractGamesPlayed(teamAResult.answer),
+      record: extractRecord(teamAResult.answer),
+      form: extractForm(teamAResult.answer),
+      seasonSummary: extractSeasonSummary(teamAResult.answer),
+      playerInsights: parsePlayerInsights(teamAResult.answer),
+      surprise: extractSurprise(teamAResult.answer),
     },
     opponent: {
       name: opponentName,
       primaryColour: teamBColours.primary,
       secondaryColour: teamBColours.secondary,
-      gamesPlayed: extractGamesPlayed(teamBFull),
-      record: extractRecord(teamBFull),
-      form: extractForm(teamBFull),
-      seasonSummary: extractSeasonSummary(teamBFull),
-      playerInsights: parsePlayerInsights(teamBFull),
-      surprise: extractSurprise(teamBFull),
+      gamesPlayed: extractGamesPlayed(teamBResult.answer),
+      record: extractRecord(teamBResult.answer),
+      form: extractForm(teamBResult.answer),
+      seasonSummary: extractSeasonSummary(teamBResult.answer),
+      playerInsights: parsePlayerInsights(teamBResult.answer),
+      surprise: extractSurprise(teamBResult.answer),
     },
-    matchDate: extractDate(matchContext),
-    kickoffTime: extractTime(matchContext),
-    competition: extractCompetition(matchContext),
-    venue: extractVenue(matchContext),
-    headline: extractHeadline(matchContext),
-    headToHead: extractH2H(h2hAndImportance),
-    whyItMatters: extractWhy(h2hAndImportance),
+    matchDate: extractDate(matchResult.answer),
+    kickoffTime: extractTime(matchResult.answer),
+    competition: extractCompetition(matchResult.answer),
+    venue: extractVenue(matchResult.answer),
+    headline: extractHeadline(matchResult.answer),
+    headToHead: extractH2H(h2hResult.answer),
+    whyItMatters: extractWhy(h2hResult.answer),
+    sources: allSources,
     generatedAt: new Date().toISOString(),
   };
+}
+
+// ── Source helpers ────────────────────────────────────────────────────────────
+
+function deduplicateSources(sources: LinkupSource[]): LinkupSource[] {
+  const seen = new Set<string>();
+  return sources.filter((s) => {
+    if (!s.url || seen.has(s.url)) return false;
+    seen.add(s.url);
+    return true;
+  });
 }
 
 // ── Extraction helpers ────────────────────────────────────────────────────────
@@ -108,12 +164,13 @@ export async function buildBriefing(teamName: string) {
 function extractOpponent(text: string, searchedTeam: string): string {
   const lower = text.toLowerCase();
   const patterns = [
-    /(?:vs\.?|against|host(?:ing)?|face(?:s)?|travel(?:s)? to|welcome(?:s)?)\s+([a-z][a-z\s]+?)(?:\s+on|\s+at|\s+in|\.|,|\n|$)/gi,
+    /(?:vs\.?|against|host(?:ing)?|face(?:s)?|travel(?:s)? to|welcome(?:s)?|play(?:s)?)\s+([a-z][a-z\s\-]+?)(?:\s+on|\s+at|\s+in|\.|,|\n|$)/gi,
   ];
   for (const re of patterns) {
+    re.lastIndex = 0;
     const m = re.exec(lower);
     if (m?.[1]) {
-      const candidate = m[1].trim();
+      const candidate = m[1].trim().replace(/\s+/g, " ");
       if (!candidate.includes(searchedTeam.toLowerCase()) && candidate.length > 2) {
         return candidate.replace(/\b\w/g, (c) => c.toUpperCase());
       }
@@ -123,63 +180,77 @@ function extractOpponent(text: string, searchedTeam: string): string {
 }
 
 function extractGamesPlayed(text: string): string {
-  const m = text.match(/played\s+(\d+)\s+(?:games?|matches?)/i)
-    ?? text.match(/(\d+)\s+(?:games?|matches?)\s+played/i)
-    ?? text.match(/(\d+)(?:st|nd|rd|th)?\s+game/i);
+  const m =
+    text.match(/played\s+(\d+)\s+(?:games?|matches?)/i) ??
+    text.match(/(\d+)\s+(?:games?|matches?)\s+played/i) ??
+    text.match(/(\d+)\s+(?:games?|matches?)\s+(?:in\s+)?(?:the\s+)?(?:league|season|all\s+competitions)/i);
   return m?.[1] ?? "—";
 }
 
 function extractRecord(text: string): { w: string; d: string; l: string } {
-  const m = text.match(/(\d+)\s*wins?\D+(\d+)\s*draws?\D+(\d+)\s*loss/i)
-    ?? text.match(/W(\d+)\s*D(\d+)\s*L(\d+)/i);
+  const m =
+    text.match(/(\d+)\s*wins?\D{1,10}(\d+)\s*draws?\D{1,10}(\d+)\s*loss/i) ??
+    text.match(/W[:\s]*(\d+)\D{1,10}D[:\s]*(\d+)\D{1,10}L[:\s]*(\d+)/i) ??
+    text.match(/(\d+)[WW][\s,]+(\d+)[DD][\s,]+(\d+)[LL]/i);
   if (m) return { w: m[1], d: m[2], l: m[3] };
   return { w: "—", d: "—", l: "—" };
 }
 
 function extractForm(text: string): string[] {
-  const m = text.match(/(?:form|last\s+5)[^\n:]*[:—\s]+([WDLWDLWDLWDL\s\/,]+)/i);
+  const m = text.match(/(?:form|last\s+5)[^\n:]*[:—\-\s]+([WDLWDLWDLWDL\s\/,\-]+)/i);
   if (m) {
     return m[1]
-      .split(/[\s,\/]+/)
+      .split(/[\s,\/\-]+/)
       .filter((r) => /^[WDL]$/i.test(r))
       .slice(0, 5)
       .map((r) => r.toUpperCase());
   }
+  // fallback: scan for standalone W/D/L sequences
+  const standalone = text.match(/\b([WDL])[\s,]([WDL])[\s,]([WDL])[\s,]([WDL])[\s,]([WDL])\b/i);
+  if (standalone) return standalone.slice(1, 6).map((r) => r.toUpperCase());
   return [];
 }
 
 function extractSeasonSummary(text: string): string {
   const lines = text.split(/\n/).filter((l) => l.trim().length > 40);
-  const summaryLine = lines.find((l) =>
-    /season|campaign|position|league|form|result/i.test(l)
+  const hit = lines.find((l) =>
+    /season|campaign|position|league|form|result|sit|rank/i.test(l)
   );
-  return summaryLine?.replace(/^\(?\d\)?[\.\)]\s*/, "").trim() ?? lines[0] ?? text.slice(0, 300);
+  return (hit ?? lines[0] ?? text.slice(0, 300)).replace(/^\(?\d\)?[\.\)]\s*/, "").trim();
 }
 
 function parsePlayerInsights(text: string): Array<{ name: string; position: string; insight: string }> {
-  const lines = text.split(/\n/).filter((l) => l.trim().length > 20);
-  const playerLines = lines.filter((l) =>
-    /player|scorer|assist|goal|clean sheet|save|tackle|pass/i.test(l)
+  const lines = text.split(/\n/).filter((l) => l.trim().length > 15);
+
+  // Try to find the player section (after mention of players/impactful)
+  const startIdx = lines.findIndex((l) =>
+    /most impactful|key player|player.*this season|top.*player/i.test(l)
   );
-  const source = playerLines.length >= 2 ? playerLines : lines;
+  const slice = startIdx >= 0 ? lines.slice(startIdx + 1) : lines;
+
+  const playerLines = slice.filter((l) =>
+    /goal|assist|clean sheet|save|pass|tackle|rating|scorer|keeper|forward|midfielder|defender|winger|striker/i.test(l)
+  );
+
+  const source = playerLines.length >= 2 ? playerLines : slice;
+
   return source.slice(0, 3).map((line) => {
-    const cleaned = line.replace(/^[-•*\(\d\)\.]+\s*/, "").trim();
-    const colonIdx = cleaned.indexOf(":");
-    if (colonIdx > 0 && colonIdx < 50) {
-      return {
-        name: cleaned.slice(0, colonIdx).trim(),
-        position: "",
-        insight: cleaned.slice(colonIdx + 1).trim(),
-      };
-    }
-    const dashIdx = cleaned.indexOf(" — ");
-    if (dashIdx > 0 && dashIdx < 50) {
-      return {
-        name: cleaned.slice(0, dashIdx).trim(),
-        position: "",
-        insight: cleaned.slice(dashIdx + 3).trim(),
-      };
-    }
+    const cleaned = line.replace(/^\(?\d\)?[\.\)\-\*•]+\s*/, "").trim();
+
+    // "Name (Position): insight"
+    const parenColon = cleaned.match(/^([^(]+)\s*\([^)]+\)\s*[:\-–]\s*(.+)/);
+    if (parenColon) return { name: parenColon[1].trim(), position: "", insight: parenColon[2].trim() };
+
+    // "Name: insight"
+    const colon = cleaned.indexOf(":");
+    if (colon > 0 && colon < 50)
+      return { name: cleaned.slice(0, colon).trim(), position: "", insight: cleaned.slice(colon + 1).trim() };
+
+    // "Name — insight"
+    const dash = cleaned.indexOf(" — ");
+    if (dash > 0 && dash < 50)
+      return { name: cleaned.slice(0, dash).trim(), position: "", insight: cleaned.slice(dash + 3).trim() };
+
     return { name: "Key Player", position: "", insight: cleaned };
   });
 }
@@ -187,35 +258,37 @@ function parsePlayerInsights(text: string): Array<{ name: string; position: stri
 function extractSurprise(text: string): string {
   const lines = text.split(/\n/).filter((l) => l.trim().length > 30);
   const hit = lines.find((l) =>
-    /surprise|unexpected|predict|expectation|despite|contrary|outperform|underperform/i.test(l)
+    /surprise|unexpected|predict|expectation|despite|contrary|outperform|underperform|exceed|fall short/i.test(l)
   );
-  return hit?.replace(/^\(?\d\)?[\.\)]\s*/, "").trim() ?? "";
+  return (hit ?? "").replace(/^\(?\d\)?[\.\)]\s*/, "").trim();
 }
 
 function extractHeadline(text: string): string {
   const lines = text.split(/\n/).filter((l) => l.trim().length > 20);
   const hit = lines.find((l) =>
-    /stake|crucial|vital|must.win|decisive|title|relegation|top.four|champion|final|position/i.test(l)
+    /stake|crucial|vital|must.win|decisive|title|relegation|top.four|champion|final|position|important|significant/i.test(l)
   );
-  return hit?.replace(/^\(?\d\)?[\.\)]\s*/, "").trim() ?? lines[lines.length - 1] ?? "";
+  return (hit ?? lines[lines.length - 1] ?? "").replace(/^\(?\d\)?[\.\)]\s*/, "").trim();
 }
 
 function extractH2H(text: string): string {
   const lines = text.split(/\n/).filter((l) => l.trim().length > 10);
-  const h2hLines = lines.filter((l) => /\d[-–]\d|won|lost|drew|result/i.test(l));
+  const h2hLines = lines.filter((l) => /\d[-–]\d|won|lost|drew|result|\d{4}/i.test(l));
   return h2hLines.slice(0, 5).join(" · ") || lines.slice(0, 3).join(" ");
 }
 
 function extractWhy(text: string): string {
   const lines = text.split(/\n/).filter((l) => l.trim().length > 30);
   const hit = lines.find((l) =>
-    /matter|context|season|important|significant|stake|implication/i.test(l)
+    /matter|context|season|significant|stake|implication|mean|crucial/i.test(l)
   );
-  return hit?.replace(/^\(?\d\)?[\.\)]\s*/, "").trim() ?? lines.slice(-2).join(" ");
+  return (hit ?? lines.slice(-2).join(" ")).replace(/^\(?\d\)?[\.\)]\s*/, "").trim();
 }
 
 function extractDate(text: string): string {
-  const m = text.match(/\b(\d{1,2}(?:st|nd|rd|th)?\s+\w+\s+\d{4}|\w+\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})\b/i);
+  const m = text.match(
+    /\b(\d{1,2}(?:st|nd|rd|th)?\s+\w+\s+\d{4}|\w+\s+\d{1,2},?\s+\d{4}|\d{4}-\d{2}-\d{2})\b/i
+  );
   return m?.[0] ?? "Date TBC";
 }
 

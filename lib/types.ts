@@ -4,6 +4,12 @@ export interface PlayerInsight {
   insight: string;
 }
 
+export interface Source {
+  url: string;
+  name: string;
+  snippet?: string;
+}
+
 export interface TeamBriefing {
   name: string;
   primaryColour: string;
@@ -26,5 +32,6 @@ export interface MatchBriefing {
   headline: string;
   whyItMatters: string;
   headToHead: string;
+  sources: Source[];
   generatedAt: string;
 }
