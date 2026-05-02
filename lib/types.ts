@@ -10,19 +10,45 @@ export interface Source {
   snippet?: string;
 }
 
+export type Sport = "football" | "volleyball";
+
+export interface VolleyballStats {
+  setsWon: string;
+  setsLost: string;
+  aces: string;
+  blocks: string;
+  receptionEfficiency: string;
+}
+
+export interface DisambigEvent {
+  sport: Sport;
+  teamA: string;
+  teamB: string;
+  competition: string;
+  date: string;
+  time: string;
+  venue: string;
+}
+
+export type DisambigResult =
+  | { skip: true; team: string; sport: Sport }
+  | { skip: false; events: DisambigEvent[] };
+
 export interface TeamBriefing {
   name: string;
   primaryColour: string;
   secondaryColour: string;
   gamesPlayed: string;
-  record: { w: string; d: string; l: string };
+  record: { w: string; d?: string; l: string };
   form: string[];
   seasonSummary: string;
   playerInsights: PlayerInsight[];
   surprise: string;
+  volleyballStats?: VolleyballStats;
 }
 
 export interface MatchBriefing {
+  sport: Sport;
   searchedTeam: TeamBriefing;
   opponent: TeamBriefing;
   matchDate: string;

@@ -1,22 +1,32 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { useParams } from "next/navigation";
-import { MatchBriefing, Source } from "@/lib/types";
+import { useEffect, useState, useRef, Suspense } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { MatchBriefing, Source, Sport } from "@/lib/types";
 import Link from "next/link";
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
 export default function BriefingPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <BriefingContent />
+    </Suspense>
+  );
+}
+
+function BriefingContent() {
   const { slug } = useParams<{ slug: string }>();
+  const searchParams = useSearchParams();
   const teamName = decodeURIComponent(slug);
+  const sport: Sport = (searchParams.get("sport") as Sport) ?? "football";
 
   const [briefing, setBriefing] = useState<MatchBriefing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`/api/briefing?team=${encodeURIComponent(teamName)}`)
+    fetch(`/api/briefing?team=${encodeURIComponent(teamName)}&sport=${sport}`)
       .then((r) => r.json())
       .then((data) => {
         if (data.error) setError(data.error);
@@ -24,7 +34,7 @@ export default function BriefingPage() {
       })
       .catch(() => setError("Something went wrong. Please try again."))
       .finally(() => setLoading(false));
-  }, [teamName]);
+  }, [teamName, sport]);
 
   if (loading) return <LoadingState teamName={teamName} />;
   if (error || !briefing) return <ErrorState error={error ?? "Unknown error"} />;
@@ -91,8 +101,8 @@ export default function BriefingPage() {
           <section className="space-y-5">
             <SectionLabel>The Season So Far</SectionLabel>
             <div className="grid sm:grid-cols-2 gap-5">
-              <SeasonCard team={a} />
-              <SeasonCard team={b} />
+              <SeasonCard team={a} sport={sport} />
+              <SeasonCard team={b} sport={sport} />
             </div>
           </section>
 
@@ -128,7 +138,7 @@ export default function BriefingPage() {
 
           {/* Head to head */}
           <section className="space-y-3">
-            <SectionLabel>Head to Head</SectionLabel>
+            <SectionLabel>{sport === "volleyball" ? "Head to Head (Set Scores)" : "Head to Head"}</SectionLabel>
             <p className="text-sm text-gray-600 leading-relaxed">{briefing.headToHead}</p>
             {briefing.whyItMatters && (
               <p
@@ -233,19 +243,29 @@ function TeamPill({ name, colour }: { name: string; colour: string }) {
   );
 }
 
-function SeasonCard({ team }: { team: MatchBriefing["searchedTeam"] }) {
+function SeasonCard({ team, sport }: { team: MatchBriefing["searchedTeam"]; sport: Sport }) {
+  const isVolleyball = sport === "volleyball";
   const formColour = (r: string) =>
-    r === "W" ? "bg-green-500" : r === "D" ? "bg-gray-300" : "bg-red-400";
+    r === "W" ? "bg-green-500" : isVolleyball ? "bg-red-400" : r === "D" ? "bg-gray-300" : "bg-red-400";
 
   return (
     <div className="rounded-2xl border border-gray-100 p-5 space-y-4">
       <Dot colour={team.primaryColour} label={team.name} />
 
-      <div className="flex gap-5 items-end">
-        <Stat label="Played" value={team.gamesPlayed} />
+      <div className="flex gap-5 items-end flex-wrap">
+        <Stat label={isVolleyball ? "Matches" : "Played"} value={team.gamesPlayed} />
         <Stat label="W" value={team.record.w} colour="text-green-600" />
-        <Stat label="D" value={team.record.d} colour="text-gray-500" />
+        {!isVolleyball && team.record.d !== undefined && (
+          <Stat label="D" value={team.record.d} colour="text-gray-500" />
+        )}
         <Stat label="L" value={team.record.l} colour="text-red-500" />
+        {isVolleyball && team.volleyballStats && (
+          <>
+            <Stat label="Sets W" value={team.volleyballStats.setsWon} colour="text-green-600" />
+            <Stat label="Aces/Set" value={team.volleyballStats.aces} />
+            <Stat label="Blk/Set" value={team.volleyballStats.blocks} />
+          </>
+        )}
         {team.form.length > 0 && (
           <div className="flex flex-col items-center gap-1 ml-auto">
             <span className="text-xs text-gray-400">Last 5</span>

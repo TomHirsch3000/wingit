@@ -1,4 +1,10 @@
+import { DisambigResult, DisambigEvent, Sport, VolleyballStats } from "./types";
+
 const LINKUP_API_URL = "https://api.linkup.so/v1/search";
+
+const witInstruction =
+  "Write in the style of a dry, witty Guardian match report — accurate, with a quietly raised eyebrow. " +
+  "Never sacrificing facts for laughs.";
 
 export interface LinkupSource {
   url: string;
@@ -59,7 +65,7 @@ export async function buildBriefing(teamName: string) {
       `(1) How many games have they played this season and what is their current league position? ` +
       `(2) What is their season record — total wins, draws, and losses? ` +
       `(3) What is their form in their last 5 games — list each result as W, D, or L in order. ` +
-      `(4) Write a 3-sentence summary of their campaign so far covering highlights and low points. ` +
+      `(4) ${witInstruction} Write a 3-sentence summary of their campaign so far covering highlights and low points. ` +
       `(5) Name their 3 most impactful players this season. For each player state: full name, ` +
       `position, goals scored, assists, and one standout stat or moment from this season. ` +
       `(6) What is the single biggest thing that has surprised pundits about this team compared ` +
@@ -72,7 +78,7 @@ export async function buildBriefing(teamName: string) {
       `(1) Who are they playing next — give the opponent's full name. ` +
       `(2) When is the match — exact date, kickoff time in BST or GMT, and stadium or venue. ` +
       `(3) What competition is it (e.g. Premier League, Champions League, FA Cup)? ` +
-      `(4) In one punchy sentence, what is the single most important thing about this match — ` +
+      `(4) ${witInstruction} In one punchy sentence, what is the single most important thing about this match — ` +
       `what is specifically at stake for ${teamName} given where they are in the season right now?`
     ),
   ]);
@@ -98,7 +104,7 @@ export async function buildBriefing(teamName: string) {
       `Answer all of the following clearly and separately: ` +
       `(1) List the last 5 head to head results between ${teamName} and ${opponentName} ` +
       `— include date, score, and competition for each. ` +
-      `(2) In 2-3 sentences, what is the broader seasonal context for both teams going into ` +
+      `(2) ${witInstruction} In 2-3 sentences, what is the broader seasonal context for both teams going into ` +
       `this match — what does the result mean for each side's season?`
     ),
   ]);
@@ -115,6 +121,7 @@ export async function buildBriefing(teamName: string) {
   const teamBColours = getTeamColours(opponentName);
 
   return {
+    sport: "football" as Sport,
     searchedTeam: {
       name: teamName,
       primaryColour: teamAColours.primary,
@@ -401,6 +408,21 @@ const TEAM_COLOURS: Record<string, { primary: string; secondary: string }> = {
   "inter milan": { primary: "#010E80", secondary: "#000000" },
   psg: { primary: "#003F7D", secondary: "#DA291C" },
   "paris saint-germain": { primary: "#003F7D", secondary: "#DA291C" },
+  // Volleyball — international national teams
+  brazil: { primary: "#009C3B", secondary: "#FFDF00" },
+  italy: { primary: "#003F87", secondary: "#FFFFFF" },
+  poland: { primary: "#DC143C", secondary: "#FFFFFF" },
+  france: { primary: "#003189", secondary: "#ED2939" },
+  serbia: { primary: "#C6363C", secondary: "#0C4077" },
+  usa: { primary: "#B22234", secondary: "#3C3B6E" },
+  japan: { primary: "#BC002D", secondary: "#FFFFFF" },
+  netherlands: { primary: "#FF6600", secondary: "#FFFFFF" },
+  // Volleyball — major clubs
+  "trentino volley": { primary: "#FFD700", secondary: "#000080" },
+  "lube civitanova": { primary: "#FF6600", secondary: "#FFFFFF" },
+  "sir safety perugia": { primary: "#1A1A1A", secondary: "#FF0000" },
+  "zenit kazan": { primary: "#009900", secondary: "#FFFFFF" },
+  "berlin recycling volleys": { primary: "#003F87", secondary: "#FFFFFF" },
 };
 
 function getTeamColours(team: string): { primary: string; secondary: string } {
@@ -409,4 +431,246 @@ function getTeamColours(team: string): { primary: string; secondary: string } {
     if (key.includes(k) || k.includes(key)) return v;
   }
   return { primary: "#1a1a1a", secondary: "#888888" };
+}
+
+// ── Disambiguation ────────────────────────────────────────────────────────────
+
+function isSpecificQuery(query: string): boolean {
+  const q = query.toLowerCase();
+  return (
+    q.includes(" vs ") ||
+    q.includes(" v ") ||
+    q.includes("grand prix") ||
+    q.includes(" gp")
+  );
+}
+
+function detectSport(query: string): Sport {
+  return /volleyball|volley/i.test(query) ? "volleyball" : "football";
+}
+
+function parseDisambigEvents(text: string, originalQuery: string): DisambigEvent[] {
+  const events: DisambigEvent[] = [];
+  const lines = text.split(/\n/).filter((l) => l.trim().length > 10);
+  let hasPipes = false;
+
+  for (const line of lines) {
+    const stripped = line.replace(/^\s*(?:\d+[.):]|\(\d+\))\s*/, "").trim();
+
+    if (stripped.includes("|")) {
+      hasPipes = true;
+      const parts = stripped.split("|").map((p) => p.trim());
+      if (parts.length >= 4) {
+        const sport: Sport = /volleyball/i.test(parts[0]) ? "volleyball" : "football";
+        const matchup = parts[1];
+        const vsIdx = matchup.toLowerCase().indexOf(" vs ");
+        const [teamA, teamB] =
+          vsIdx >= 0
+            ? [matchup.slice(0, vsIdx).trim(), matchup.slice(vsIdx + 4).trim()]
+            : [matchup.trim(), "TBC"];
+        events.push({
+          sport,
+          teamA,
+          teamB,
+          competition: parts[2] ?? "",
+          date: parts[3] ?? "",
+          time: parts[4] ?? "",
+          venue: parts[5] ?? "",
+        });
+      }
+    }
+  }
+
+  if (hasPipes) return events;
+
+  // Prose fallback — scan for lines with "vs" + a date-like token
+  for (const line of lines) {
+    const stripped = line.replace(/^\s*(?:\d+[.):]|\(\d+\))\s*/, "").trim();
+    if (!/\bvs\.?\b/i.test(stripped)) continue;
+    if (!/\b\d{1,2}\s+\w+|\w+\s+\d{1,2}/i.test(stripped)) continue;
+
+    const vsMatch = stripped.match(
+      /([A-Z][a-zA-Z\s\-]+?)\s+vs\.?\s+([A-Z][a-zA-Z\s\-]+?)(?:\s+[·\-–,]|\s+on|\s+\d|$)/i
+    );
+    const dateMatch = stripped.match(
+      /\b(\d{1,2}(?:st|nd|rd|th)?\s+\w+|\w+\s+\d{1,2}(?:st|nd|rd|th)?)\b/i
+    );
+    const timeMatch = stripped.match(/\b(\d{1,2}:\d{2}(?:\s*(?:BST|GMT|CET))?)\b/i);
+    const sport: Sport = /volleyball/i.test(stripped) ? "volleyball" : "football";
+
+    if (vsMatch) {
+      events.push({
+        sport,
+        teamA: vsMatch[1].trim(),
+        teamB: vsMatch[2].trim(),
+        competition: "",
+        date: dateMatch?.[0] ?? "",
+        time: timeMatch?.[0] ?? "",
+        venue: "",
+      });
+    }
+  }
+
+  return events;
+}
+
+export async function buildDisambig(query: string): Promise<DisambigResult> {
+  if (isSpecificQuery(query)) {
+    return { skip: true, team: query, sport: detectSport(query) };
+  }
+
+  const result = await linkupSearch(
+    `Today is ${todayLabel()}. What upcoming sports events involve "${query}" in the next 3 weeks? ` +
+    `Include football (soccer) and volleyball. ` +
+    `List as numbered items in this exact format: ` +
+    `Sport | Team A vs Team B | Competition | Date | Time | Venue. ` +
+    `Only list real scheduled matches. If no matches are found say "No upcoming matches found."`
+  );
+
+  const events = parseDisambigEvents(result.answer, query);
+
+  if (events.length === 0) {
+    return { skip: true, team: query, sport: detectSport(query) };
+  }
+  if (events.length === 1) {
+    return { skip: true, team: events[0].teamA, sport: events[0].sport };
+  }
+  return { skip: false, events: events.slice(0, 5) };
+}
+
+// ── Volleyball briefing ───────────────────────────────────────────────────────
+
+function extractVolleyballRecord(text: string): { w: string; l: string } {
+  const m =
+    text.match(/(\d+)\s*wins?\D{1,10}(\d+)\s*(?:loss|defeat)/i) ??
+    text.match(/W[:\s]*(\d+)\D{1,10}L[:\s]*(\d+)/i) ??
+    text.match(/(\d+)[W][\s,]+(\d+)[L]/i);
+  if (m) return { w: m[1], l: m[2] };
+  return { w: "—", l: "—" };
+}
+
+function extractVolleyballStats(text: string): VolleyballStats {
+  return {
+    setsWon: text.match(/(\d+)\s*sets?\s*(?:won|for)/i)?.[1] ?? "—",
+    setsLost: text.match(/(\d+)\s*sets?\s*(?:lost|against)/i)?.[1] ?? "—",
+    aces: text.match(/(\d+(?:\.\d+)?)\s*aces?\s*(?:per\s*set|\/set)/i)?.[1] ?? "—",
+    blocks: text.match(/(\d+(?:\.\d+)?)\s*blocks?\s*(?:per\s*set|\/set)/i)?.[1] ?? "—",
+    receptionEfficiency: text.match(/reception\s*efficiency[:\s]*(\d+(?:\.\d+)?%?)/i)?.[1] ?? "—",
+  };
+}
+
+function extractVolleyballCompetition(text: string): string {
+  const comps = [
+    "CEV Champions League", "Nations League", "World Championship", "World Championships",
+    "Olympics", "Olympic Games",
+    "Serie A Pallavolo", "Superliga", "Bundesliga Volleyball",
+    "CEV Cup", "CEV Challenge Cup",
+  ];
+  for (const comp of comps) {
+    if (text.toLowerCase().includes(comp.toLowerCase())) return comp;
+  }
+  return "Volleyball";
+}
+
+export async function buildVolleyballBriefing(teamName: string) {
+  const statsSourceHint =
+    "Use data from authoritative volleyball sources such as CEV (cev.eu), FIVB (fivb.com), " +
+    "volleyballworld.com, or official league sites.";
+
+  const isInternational =
+    /\b(brazil|italy|poland|france|usa|serbia|russia|japan|argentina|netherlands|germany|china|cuba)\b/i.test(
+      teamName
+    );
+  const teamType = isInternational ? "national volleyball team" : "volleyball club";
+
+  const [teamAResult, matchResult] = await Promise.all([
+    linkupSearch(
+      `${teamName} ${teamType} 2024-25 season statistics. ${statsSourceHint} ` +
+      `Answer all of the following clearly and separately: ` +
+      `(1) How many matches have they played and what is their current standing? ` +
+      `(2) What is their season record — total wins and losses? ` +
+      `(3) What is their form in their last 5 matches — list each result as W or L in order. ` +
+      `(4) ${witInstruction} Write a 3-sentence summary of their campaign so far. ` +
+      `(5) Name their 3 most impactful players this season. For each: full name, position, ` +
+      `and one standout stat (aces, blocks, attack efficiency, or reception). ` +
+      `(6) What single statistic best defines this team's playing style — sets per match, ` +
+      `aces per set, or blocks per set?`
+    ),
+    linkupSearch(
+      `Today is ${todayLabel()}. ${teamName} ${teamType}: what is their next upcoming match? ` +
+      `${statsSourceHint} ` +
+      `Answer all of the following clearly and separately: ` +
+      `(1) Who are they playing next — opponent's full name. ` +
+      `(2) When is the match — exact date, time, and venue. ` +
+      `(3) What competition is it (e.g. CEV Champions League, Nations League, World Championship)? ` +
+      `(4) ${witInstruction} In one punchy sentence, what is specifically at stake for ${teamName} right now?`
+    ),
+  ]);
+
+  const opponentName = extractOpponent(matchResult.answer, teamName);
+
+  const [teamBResult, h2hResult] = await Promise.all([
+    linkupSearch(
+      `${opponentName} ${teamType} 2024-25 season statistics. ${statsSourceHint} ` +
+      `Answer all of the following clearly and separately: ` +
+      `(1) How many matches have they played and what is their current standing? ` +
+      `(2) What is their season record — total wins and losses? ` +
+      `(3) ${witInstruction} Write a 3-sentence summary of their campaign so far. ` +
+      `(4) Name their 3 most impactful players this season with one standout stat each. ` +
+      `(5) What has surprised analysts about this team?`
+    ),
+    linkupSearch(
+      `${teamName} vs ${opponentName} volleyball head to head 2024-25. ${statsSourceHint} ` +
+      `Answer all of the following clearly and separately: ` +
+      `(1) List the last 5 head to head results including set scores (e.g. 3-1, 3-0). ` +
+      `(2) ${witInstruction} In 2-3 sentences, what does this match mean for each team's season?`
+    ),
+  ]);
+
+  const allSources = deduplicateSourcesByDomain([
+    ...teamAResult.sources,
+    ...matchResult.sources,
+    ...teamBResult.sources,
+    ...h2hResult.sources,
+  ]);
+
+  const teamAColours = getTeamColours(teamName);
+  const teamBColours = getTeamColours(opponentName);
+
+  return {
+    sport: "volleyball" as Sport,
+    searchedTeam: {
+      name: teamName,
+      primaryColour: teamAColours.primary,
+      secondaryColour: teamAColours.secondary,
+      gamesPlayed: extractGamesPlayed(teamAResult.answer),
+      record: extractVolleyballRecord(teamAResult.answer),
+      form: extractForm(teamAResult.answer),
+      seasonSummary: extractSeasonSummary(teamAResult.answer),
+      playerInsights: parsePlayerInsights(teamAResult.answer),
+      surprise: extractSurprise(teamAResult.answer),
+      volleyballStats: extractVolleyballStats(teamAResult.answer),
+    },
+    opponent: {
+      name: opponentName,
+      primaryColour: teamBColours.primary,
+      secondaryColour: teamBColours.secondary,
+      gamesPlayed: extractGamesPlayed(teamBResult.answer),
+      record: extractVolleyballRecord(teamBResult.answer),
+      form: extractForm(teamBResult.answer),
+      seasonSummary: extractSeasonSummary(teamBResult.answer),
+      playerInsights: parsePlayerInsights(teamBResult.answer),
+      surprise: extractSurprise(teamBResult.answer),
+      volleyballStats: extractVolleyballStats(teamBResult.answer),
+    },
+    matchDate: extractDate(matchResult.answer),
+    kickoffTime: extractTime(matchResult.answer),
+    competition: extractVolleyballCompetition(matchResult.answer),
+    venue: extractVenue(matchResult.answer),
+    headline: extractHeadline(matchResult.answer),
+    headToHead: extractH2H(h2hResult.answer),
+    whyItMatters: extractWhy(h2hResult.answer),
+    sources: allSources,
+    generatedAt: new Date().toISOString(),
+  };
 }

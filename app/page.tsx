@@ -5,14 +5,12 @@ import { useRouter } from "next/navigation";
 
 export default function Home() {
   const [team, setTeam] = useState("");
-  const [loading, setLoading] = useState(false);
   const router = useRouter();
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!team.trim()) return;
-    setLoading(true);
-    router.push(`/briefing/${encodeURIComponent(team.trim().toLowerCase())}`);
+    router.push(`/disambig/${encodeURIComponent(team.trim().toLowerCase())}`);
   }
 
   return (
@@ -34,15 +32,15 @@ export default function Home() {
           />
           <button
             type="submit"
-            disabled={loading || !team.trim()}
+            disabled={!team.trim()}
             className="bg-gray-900 text-white rounded-xl px-7 py-4 text-lg font-medium hover:bg-gray-700 disabled:opacity-40 transition"
           >
-            {loading ? "Loading…" : "Brief me"}
+            Brief me
           </button>
         </form>
 
         <p className="text-gray-400 text-sm mt-6">
-          Premier League · La Liga · Bundesliga · Serie A · Ligue 1 · Champions League
+          Football · Volleyball · Premier League · La Liga · Serie A · Champions League · CEV Champions League
         </p>
       </div>
     </main>
