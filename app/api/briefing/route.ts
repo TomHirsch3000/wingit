@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buildBriefing, buildVolleyballBriefing } from "@/lib/linkup";
+import { buildBriefing, buildVolleyballBriefing, buildF1Briefing } from "@/lib/linkup";
 
 export const maxDuration = 60;
 
@@ -12,10 +12,14 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const briefing =
-      sport === "volleyball"
-        ? await buildVolleyballBriefing(team.trim())
-        : await buildBriefing(team.trim());
+    let briefing;
+    if (sport === "f1") {
+      briefing = await buildF1Briefing(team.trim());
+    } else if (sport === "volleyball") {
+      briefing = await buildVolleyballBriefing(team.trim());
+    } else {
+      briefing = await buildBriefing(team.trim());
+    }
     return NextResponse.json(briefing);
   } catch (err) {
     console.error("Briefing error:", err);

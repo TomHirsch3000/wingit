@@ -97,6 +97,8 @@ function EventCard({ event }: { event: DisambigEvent }) {
   const sportBadgeClass =
     event.sport === "volleyball"
       ? "bg-orange-100 text-orange-700"
+      : event.sport === "f1"
+      ? "bg-red-100 text-red-700"
       : "bg-blue-100 text-blue-700";
 
   const meta = [event.competition, event.date, event.time, event.venue]

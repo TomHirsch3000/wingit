@@ -83,13 +83,17 @@ function BriefingContent() {
 
             <div className="flex items-center gap-4 flex-wrap">
               <TeamPill name={a.name} colour={a.primaryColour} />
-              <span className="text-gray-300 text-xl font-light">vs</span>
+              <span className="text-gray-300 text-xl font-light">
+                {sport === "f1" ? "leads" : "vs"}
+              </span>
               <TeamPill name={b.name} colour={b.primaryColour} />
             </div>
 
             {briefing.headline && (
               <div className="rounded-2xl p-5 text-white" style={{ backgroundColor: a.primaryColour }}>
-                <p className="text-xs uppercase tracking-widest opacity-70 mb-2">Why this match matters</p>
+                <p className="text-xs uppercase tracking-widest opacity-70 mb-2">
+                  {sport === "f1" ? "About this race" : "Why this match matters"}
+                </p>
                 <p className="text-lg font-semibold leading-snug">{briefing.headline}</p>
               </div>
             )}
@@ -108,9 +112,9 @@ function BriefingContent() {
 
           <Divider />
 
-          {/* Players to watch */}
+          {/* Players / Drivers to watch */}
           <section className="space-y-6">
-            <SectionLabel>Players to Watch</SectionLabel>
+            <SectionLabel>{sport === "f1" ? "Drivers to Watch" : "Players to Watch"}</SectionLabel>
             <TeamPlayers team={a} />
             <TeamPlayers team={b} />
           </section>
@@ -136,9 +140,11 @@ function BriefingContent() {
 
           <Divider />
 
-          {/* Head to head */}
+          {/* Head to head / Championship battle */}
           <section className="space-y-3">
-            <SectionLabel>{sport === "volleyball" ? "Head to Head (Set Scores)" : "Head to Head"}</SectionLabel>
+            <SectionLabel>
+              {sport === "f1" ? "Championship Battle" : sport === "volleyball" ? "Head to Head (Set Scores)" : "Head to Head"}
+            </SectionLabel>
             <p className="text-sm text-gray-600 leading-relaxed">{briefing.headToHead}</p>
             {briefing.whyItMatters && (
               <p
@@ -245,20 +251,21 @@ function TeamPill({ name, colour }: { name: string; colour: string }) {
 
 function SeasonCard({ team, sport }: { team: MatchBriefing["searchedTeam"]; sport: Sport }) {
   const isVolleyball = sport === "volleyball";
+  const isF1 = sport === "f1";
   const formColour = (r: string) =>
-    r === "W" ? "bg-green-500" : isVolleyball ? "bg-red-400" : r === "D" ? "bg-gray-300" : "bg-red-400";
+    r === "W" ? "bg-green-500" : r === "D" ? "bg-gray-300" : "bg-red-400";
 
   return (
     <div className="rounded-2xl border border-gray-100 p-5 space-y-4">
       <Dot colour={team.primaryColour} label={team.name} />
 
       <div className="flex gap-5 items-end flex-wrap">
-        <Stat label={isVolleyball ? "Matches" : "Played"} value={team.gamesPlayed} />
-        <Stat label="W" value={team.record.w} colour="text-green-600" />
-        {!isVolleyball && team.record.d !== undefined && (
+        <Stat label={isVolleyball ? "Matches" : isF1 ? "Races" : "Played"} value={team.gamesPlayed} />
+        <Stat label={isF1 ? "Wins" : "W"} value={team.record.w} colour="text-green-600" />
+        {!isVolleyball && !isF1 && team.record.d !== undefined && (
           <Stat label="D" value={team.record.d} colour="text-gray-500" />
         )}
-        <Stat label="L" value={team.record.l} colour="text-red-500" />
+        {!isF1 && <Stat label="L" value={team.record.l} colour="text-red-500" />}
         {isVolleyball && team.volleyballStats && (
           <>
             <Stat label="Sets W" value={team.volleyballStats.setsWon} colour="text-green-600" />

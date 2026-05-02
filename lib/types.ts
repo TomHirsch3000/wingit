@@ -10,7 +10,7 @@ export interface Source {
   snippet?: string;
 }
 
-export type Sport = "football" | "volleyball";
+export type Sport = "football" | "volleyball" | "f1";
 
 export interface VolleyballStats {
   setsWon: string;

@@ -40,7 +40,7 @@ export default function Home() {
         </form>
 
         <p className="text-gray-400 text-sm mt-6">
-          Football · Volleyball · Premier League · La Liga · Serie A · Champions League · CEV Champions League
+          Football · Volleyball · Formula 1 · Premier League · La Liga · Serie A · Champions League
         </p>
       </div>
     </main>
